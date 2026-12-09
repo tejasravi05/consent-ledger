@@ -1,0 +1,14 @@
+{
+  "name": "consent-ledger",
+  "version": "0.1.0",
+  "description": "On-chain patient consent registry for health records (hashes only, no PHI on-chain)",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.0"
+  }
+}
