@@ -1,0 +1,92 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+const { time } = require("@nomicfoundation/hardhat-network-helpers");
+
+describe("ConsentRegistry", function () {
+  let registry, patient, provider, other;
+  const recordHash = ethers.id("record-001");
+
+  beforeEach(async function () {
+    [patient, provider, other] = await ethers.getSigners();
+    registry = await (await ethers.getContractFactory("ConsentRegistry")).deploy();
+  });
+
+  async function expiryIn(seconds) {
+    return (await time.latest()) + seconds;
+  }
+
+  it("has no consent by default", async function () {
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(false);
+  });
+
+  it("grants consent and emits an event", async function () {
+    const expiresAt = await expiryIn(3600);
+    await expect(registry.connect(patient).grant(provider.address, recordHash, expiresAt))
+      .to.emit(registry, "ConsentGranted")
+      .withArgs(patient.address, provider.address, recordHash, expiresAt);
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(true);
+    expect(await registry.consentExpiry(patient.address, provider.address, recordHash)).to.equal(expiresAt);
+  });
+
+  it("scopes consent to one provider and one record", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    expect(await registry.hasConsent(patient.address, other.address, recordHash)).to.equal(false);
+    expect(await registry.hasConsent(patient.address, provider.address, ethers.id("record-002"))).to.equal(false);
+  });
+
+  it("expires after the expiry time", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await time.increase(3601);
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(false);
+  });
+
+  it("rejects an expiry in the past", async function () {
+    await expect(
+      registry.connect(patient).grant(provider.address, recordHash, await expiryIn(-10))
+    ).to.be.revertedWithCustomError(registry, "InvalidExpiry");
+  });
+
+  it("rejects the zero address and self as provider", async function () {
+    const expiresAt = await expiryIn(3600);
+    await expect(
+      registry.connect(patient).grant(ethers.ZeroAddress, recordHash, expiresAt)
+    ).to.be.revertedWithCustomError(registry, "InvalidProvider");
+    await expect(
+      registry.connect(patient).grant(patient.address, recordHash, expiresAt)
+    ).to.be.revertedWithCustomError(registry, "InvalidProvider");
+  });
+
+  it("lets the patient revoke, and emits an event", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await expect(registry.connect(patient).revoke(provider.address, recordHash))
+      .to.emit(registry, "ConsentRevoked")
+      .withArgs(patient.address, provider.address, recordHash);
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(false);
+  });
+
+  it("cannot revoke a consent that does not exist or is already revoked", async function () {
+    await expect(
+      registry.connect(patient).revoke(provider.address, recordHash)
+    ).to.be.revertedWithCustomError(registry, "NoActiveConsent");
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).revoke(provider.address, recordHash);
+    await expect(
+      registry.connect(patient).revoke(provider.address, recordHash)
+    ).to.be.revertedWithCustomError(registry, "NoActiveConsent");
+  });
+
+  it("only affects the caller's own consents", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await expect(
+      registry.connect(other).revoke(provider.address, recordHash)
+    ).to.be.revertedWithCustomError(registry, "NoActiveConsent");
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(true);
+  });
+
+  it("allows granting again after a revoke", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).revoke(provider.address, recordHash);
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(7200));
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(true);
+  });
+});
