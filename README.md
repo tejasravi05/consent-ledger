@@ -1,0 +1,52 @@
+# consent-ledger
+
+A small Solidity project: an on-chain registry where a patient grants, scopes and revokes a healthcare provider's access to a health record.
+
+I built it to practice access-control design for healthcare data, the kind of problem that comes up when blockchain is used for medical records.
+
+## Design
+
+- **No patient data on-chain.** A record is referenced only by a `bytes32` hash, for example the keccak256 of a document ID or of the CID of an encrypted file stored off-chain. The chain only answers "is this provider allowed to see this record right now?".
+- **Consent is keyed by (patient, provider, recordHash).** Granting access to one record for one provider does not give access to anything else.
+- **Only the patient controls their consents.** The patient is always `msg.sender`, so nobody else can grant or revoke on their behalf.
+- **Consent expires.** Every grant has an expiry time. After it, `hasConsent` returns `false` without anyone sending a transaction.
+- **Revocation is immediate.** A patient can revoke before expiry. Granting again later replaces the old consent.
+- **Events as an audit trail.** `ConsentGranted` and `ConsentRevoked` are emitted with indexed patient, provider and record hash, so off-chain services can reconstruct the history.
+
+## Contract API
+
+| Function | Who | What it does |
+| --- | --- | --- |
+| `grant(provider, recordHash, expiresAt)` | patient | Grant access until a future unix timestamp |
+| `revoke(provider, recordHash)` | patient | Revoke an active consent |
+| `hasConsent(patient, provider, recordHash)` | anyone | `true` if consent is active and not expired |
+| `consentExpiry(patient, provider, recordHash)` | anyone | Expiry timestamp, or 0 if never granted |
+
+Errors: `InvalidProvider` (zero address or self), `InvalidExpiry` (not in the future), `NoActiveConsent` (revoking something that is missing, expired or already revoked).
+
+## Run it
+
+```bash
+npm install
+npx hardhat test
+```
+
+Requires Node 18+.
+
+## Known limits
+
+- The registry does not enforce access itself. A provider's backend (or the key service holding the encrypted record) has to call `hasConsent` before releasing data.
+- Consent records, and the addresses in them, are public on-chain. Pseudonymous, but not private.
+- Emergency ("break glass") access and delegated guardians are not modeled yet.
+
+## Roadmap
+
+- Deploy script and Sepolia config using environment variables
+- GitHub Actions CI running the tests
+- Small CLI to grant and check consent
+- Simple front end
+- Gas report and a short threat model
+
+## License
+
+MIT
