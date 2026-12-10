@@ -33,6 +33,25 @@ npx hardhat test
 
 Requires Node 18+.
 
+## Deploy to Sepolia
+
+`scripts/deploy.js` deploys the registry and prints its address. The network comes from `--network`, the RPC URL and key come from the environment, so nothing secret is in the repo.
+
+```bash
+export SEPOLIA_RPC_URL="https://sepolia.infura.io/v3/<your-key>"
+export SEPOLIA_PRIVATE_KEY="0x<your-key>"
+npx hardhat run scripts/deploy.js --network sepolia
+```
+
+Output:
+
+```
+ConsentRegistry deployed to 0x...
+chainId 11155111
+```
+
+Without `--network` the same script deploys to Hardhat's in-process chain, which is the quick way to check it after a change. Use a throwaway key holding testnet ETH only; `.env` is gitignored if you prefer a file to `export`.
+
 ## Known limits
 
 - The registry does not enforce access itself. A provider's backend (or the key service holding the encrypted record) has to call `hasConsent` before releasing data.
@@ -41,7 +60,6 @@ Requires Node 18+.
 
 ## Roadmap
 
-- Deploy script and Sepolia config using environment variables
 - GitHub Actions CI running the tests
 - Small CLI to grant and check consent
 - Simple front end
