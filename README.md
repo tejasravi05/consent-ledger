@@ -1,5 +1,7 @@
 # consent-ledger
 
+![tests](https://github.com/tejasravi05/consent-ledger/actions/workflows/ci.yml/badge.svg)
+
 A small Solidity project: an on-chain registry where a patient grants, scopes and revokes a healthcare provider's access to a health record.
 
 I built it to practice access-control design for healthcare data, the kind of problem that comes up when blockchain is used for medical records.
@@ -33,7 +35,7 @@ npm install
 npx hardhat test
 ```
 
-Requires Node 18+.
+Requires Node 18+. GitHub Actions runs the same tests on every push and pull request (`.github/workflows/ci.yml`).
 
 ## Deploy to Sepolia
 
@@ -62,7 +64,6 @@ Without `--network` the same script deploys to Hardhat's in-process chain, which
 
 ## Roadmap
 
-- GitHub Actions CI running the tests
 - Small CLI to grant and check consent
 - Simple front end
 - Gas report and a short threat model
