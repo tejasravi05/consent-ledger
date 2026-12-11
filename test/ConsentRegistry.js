@@ -83,6 +83,37 @@ describe("ConsentRegistry", function () {
     expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(true);
   });
 
+  it("reports None for a consent that was never granted", async function () {
+    expect(await registry.consentState(patient.address, provider.address, recordHash)).to.equal(0); // None
+  });
+
+  it("reports Active while a consent is live", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    expect(await registry.consentState(patient.address, provider.address, recordHash)).to.equal(1); // Active
+  });
+
+  it("reports Expired once the expiry passes", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await time.increase(3601);
+    expect(await registry.consentState(patient.address, provider.address, recordHash)).to.equal(2); // Expired
+    expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(false);
+  });
+
+  it("reports Revoked, and keeps reporting Revoked after the expiry passes", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).revoke(provider.address, recordHash);
+    expect(await registry.consentState(patient.address, provider.address, recordHash)).to.equal(3); // Revoked
+    await time.increase(3601);
+    expect(await registry.consentState(patient.address, provider.address, recordHash)).to.equal(3); // still Revoked
+  });
+
+  it("reports Active again after a fresh grant following a revoke", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).revoke(provider.address, recordHash);
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(7200));
+    expect(await registry.consentState(patient.address, provider.address, recordHash)).to.equal(1); // Active
+  });
+
   it("allows granting again after a revoke", async function () {
     await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
     await registry.connect(patient).revoke(provider.address, recordHash);
