@@ -11,6 +11,7 @@ I built it to practice access-control design for healthcare data, the kind of pr
 - **Only the patient controls their consents.** The patient is always `msg.sender`, so nobody else can grant or revoke on their behalf.
 - **Consent expires.** Every grant has an expiry time. After it, `hasConsent` returns `false` without anyone sending a transaction.
 - **Revocation is immediate.** A patient can revoke before expiry. Granting again later replaces the old consent.
+- **A verifier can ask why access is missing.** `consentState` answers with `None`, `Active`, `Expired` or `Revoked` instead of a bare yes/no, so a provider's app can show the right reason. Revocation outranks expiry: a revoked consent stays `Revoked` after its expiry date, so the answer does not change later.
 - **Events as an audit trail.** `ConsentGranted` and `ConsentRevoked` are emitted with indexed patient, provider and record hash, so off-chain services can reconstruct the history.
 
 ## Contract API
@@ -20,6 +21,7 @@ I built it to practice access-control design for healthcare data, the kind of pr
 | `grant(provider, recordHash, expiresAt)` | patient | Grant access until a future unix timestamp |
 | `revoke(provider, recordHash)` | patient | Revoke an active consent |
 | `hasConsent(patient, provider, recordHash)` | anyone | `true` if consent is active and not expired |
+| `consentState(patient, provider, recordHash)` | anyone | `None`, `Active`, `Expired` or `Revoked` |
 | `consentExpiry(patient, provider, recordHash)` | anyone | Expiry timestamp, or 0 if never granted |
 
 Errors: `InvalidProvider` (zero address or self), `InvalidExpiry` (not in the future), `NoActiveConsent` (revoking something that is missing, expired or already revoked).
