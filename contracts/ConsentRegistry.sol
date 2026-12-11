@@ -14,6 +14,17 @@ contract ConsentRegistry {
         bool revoked;
     }
 
+    /// @notice What a provider's access to a record looks like right now.
+    /// @dev A caller that only needs a yes/no answer should use hasConsent;
+    ///      this exists so a verifier can tell "never granted" from "revoked"
+    ///      from "expired" and show the patient the right reason.
+    enum ConsentState {
+        None, // no consent was ever granted for this (patient, provider, record)
+        Active,
+        Expired,
+        Revoked
+    }
+
     mapping(address patient => mapping(address provider => mapping(bytes32 recordHash => Consent))) private _consents;
 
     event ConsentGranted(address indexed patient, address indexed provider, bytes32 indexed recordHash, uint64 expiresAt);
@@ -43,8 +54,18 @@ contract ConsentRegistry {
 
     /// @notice True if `patient` currently allows `provider` to access `recordHash`.
     function hasConsent(address patient, address provider, bytes32 recordHash) public view returns (bool) {
+        return consentState(patient, provider, recordHash) == ConsentState.Active;
+    }
+
+    /// @notice Current state of a consent: None, Active, Expired or Revoked.
+    /// @dev Revocation outranks expiry: a consent that was revoked stays Revoked
+    ///      after its expiry time passes, so the audit answer does not change later.
+    function consentState(address patient, address provider, bytes32 recordHash) public view returns (ConsentState) {
         Consent storage c = _consents[patient][provider][recordHash];
-        return !c.revoked && c.expiresAt > block.timestamp;
+        if (c.expiresAt == 0) return ConsentState.None;
+        if (c.revoked) return ConsentState.Revoked;
+        if (c.expiresAt <= block.timestamp) return ConsentState.Expired;
+        return ConsentState.Active;
     }
 
     /// @notice Expiry timestamp of a consent, or 0 if none was ever granted.
