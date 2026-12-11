@@ -18,4 +18,13 @@ jobs:
       # npm install rather than npm ci: this repo has no lockfile committed.
       - run: npm install
 
+      # Hardhat's in-process EVM (edr) loads a platform-specific optional
+      # dependency, and npm sometimes skips those on a clean install
+      # (npm/cli#4828), which makes `hardhat test` die with "Cannot find native
+      # binding". Install the binding this runner needs, at the version edr asks for.
+      - name: Install the native EDR binding
+        run: |
+          version=$(node -p "require('./node_modules/@nomicfoundation/edr/package.json').version")
+          npm install --no-save "@nomicfoundation/edr-linux-x64-gnu@${version}"
+
       - run: npx hardhat test
