@@ -25,7 +25,19 @@ contract ConsentRegistry {
         Revoked
     }
 
+    /// @notice One entry in a patient's list of consents.
+    struct ConsentKey {
+        address provider;
+        bytes32 recordHash;
+    }
+
     mapping(address patient => mapping(address provider => mapping(bytes32 recordHash => Consent))) private _consents;
+
+    /// @dev Every (provider, record) a patient has ever granted, so a patient's
+    ///      app can list their consents without replaying events from block one.
+    ///      Granting the same pair again reuses its entry.
+    mapping(address patient => ConsentKey[]) private _grants;
+    mapping(address patient => mapping(bytes32 grantKey => bool)) private _granted;
 
     event ConsentGranted(address indexed patient, address indexed provider, bytes32 indexed recordHash, uint64 expiresAt);
     event ConsentRevoked(address indexed patient, address indexed provider, bytes32 indexed recordHash);
@@ -41,6 +53,11 @@ contract ConsentRegistry {
         if (expiresAt <= block.timestamp) revert InvalidExpiry();
 
         _consents[msg.sender][provider][recordHash] = Consent({expiresAt: expiresAt, revoked: false});
+        bytes32 grantKey = _grantKey(provider, recordHash);
+        if (!_granted[msg.sender][grantKey]) {
+            _granted[msg.sender][grantKey] = true;
+            _grants[msg.sender].push(ConsentKey({provider: provider, recordHash: recordHash}));
+        }
         emit ConsentGranted(msg.sender, provider, recordHash, expiresAt);
     }
 
@@ -71,5 +88,26 @@ contract ConsentRegistry {
     /// @notice Expiry timestamp of a consent, or 0 if none was ever granted.
     function consentExpiry(address patient, address provider, bytes32 recordHash) external view returns (uint64) {
         return _consents[patient][provider][recordHash].expiresAt;
+    }
+
+    /// @notice How many distinct (provider, record) pairs `patient` has granted.
+    function consentCount(address patient) external view returns (uint256) {
+        return _grants[patient].length;
+    }
+
+    /// @notice The pair at position `index` in a patient's list, with its current state.
+    /// @dev Call consentCount first, then read 0..count-1. The order is the order of
+    ///      first grant; an entry stays in the list after it is revoked or expires.
+    function consentAt(address patient, uint256 index)
+        external
+        view
+        returns (address provider, bytes32 recordHash, ConsentState state)
+    {
+        ConsentKey storage key = _grants[patient][index];
+        return (key.provider, key.recordHash, consentState(patient, key.provider, key.recordHash));
+    }
+
+    function _grantKey(address provider, bytes32 recordHash) private pure returns (bytes32) {
+        return keccak256(abi.encodePacked(provider, recordHash));
     }
 }
