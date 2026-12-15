@@ -120,4 +120,43 @@ describe("ConsentRegistry", function () {
     await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(7200));
     expect(await registry.hasConsent(patient.address, provider.address, recordHash)).to.equal(true);
   });
+  it("lists the consents a patient has granted, in the order they were first granted", async function () {
+    const otherRecord = ethers.id("record-002");
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).grant(other.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).grant(provider.address, otherRecord, await expiryIn(3600));
+
+    expect(await registry.consentCount(patient.address)).to.equal(3);
+    const first = await registry.consentAt(patient.address, 0);
+    expect(first.provider).to.equal(provider.address);
+    expect(first.recordHash).to.equal(recordHash);
+    expect(first.state).to.equal(1); // Active
+    const third = await registry.consentAt(patient.address, 2);
+    expect(third.provider).to.equal(provider.address);
+    expect(third.recordHash).to.equal(otherRecord);
+  });
+
+  it("keeps one entry when the same pair is granted again", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(7200));
+    expect(await registry.consentCount(patient.address)).to.equal(1);
+  });
+
+  it("keeps revoked and expired consents in the list with their state", async function () {
+    const otherRecord = ethers.id("record-002");
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    await registry.connect(patient).grant(provider.address, otherRecord, await expiryIn(3600));
+    await registry.connect(patient).revoke(provider.address, recordHash);
+    await time.increase(3601);
+
+    expect(await registry.consentCount(patient.address)).to.equal(2);
+    expect((await registry.consentAt(patient.address, 0)).state).to.equal(3); // Revoked
+    expect((await registry.consentAt(patient.address, 1)).state).to.equal(2); // Expired
+  });
+
+  it("keeps each patient's list separate and rejects an index past the end", async function () {
+    await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
+    expect(await registry.consentCount(other.address)).to.equal(0);
+    await expect(registry.consentAt(patient.address, 1)).to.be.reverted;
+  });
 });
