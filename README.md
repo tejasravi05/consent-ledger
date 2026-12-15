@@ -13,6 +13,7 @@ I built it to practice access-control design for healthcare data, the kind of pr
 - **Only the patient controls their consents.** The patient is always `msg.sender`, so nobody else can grant or revoke on their behalf.
 - **Consent expires.** Every grant has an expiry time. After it, `hasConsent` returns `false` without anyone sending a transaction.
 - **Revocation is immediate.** A patient can revoke before expiry. Granting again later replaces the old consent.
+- **A patient's app can list their consents.** Every new (provider, record) pair is added to a per-patient index, so the app does not have to replay events from the first block to know what exists. Revoked and expired entries stay in the list with their state, which is what a history screen wants.
 - **A verifier can ask why access is missing.** `consentState` answers with `None`, `Active`, `Expired` or `Revoked` instead of a bare yes/no, so a provider's app can show the right reason. Revocation outranks expiry: a revoked consent stays `Revoked` after its expiry date, so the answer does not change later.
 - **Events as an audit trail.** `ConsentGranted` and `ConsentRevoked` are emitted with indexed patient, provider and record hash, so off-chain services can reconstruct the history.
 
@@ -24,6 +25,8 @@ I built it to practice access-control design for healthcare data, the kind of pr
 | `revoke(provider, recordHash)` | patient | Revoke an active consent |
 | `hasConsent(patient, provider, recordHash)` | anyone | `true` if consent is active and not expired |
 | `consentState(patient, provider, recordHash)` | anyone | `None`, `Active`, `Expired` or `Revoked` |
+| `consentCount(patient)` | anyone | How many distinct consents the patient has granted |
+| `consentAt(patient, index)` | anyone | Provider, record hash and current state of one entry |
 | `consentExpiry(patient, provider, recordHash)` | anyone | Expiry timestamp, or 0 if never granted |
 
 Errors: `InvalidProvider` (zero address or self), `InvalidExpiry` (not in the future), `NoActiveConsent` (revoking something that is missing, expired or already revoked).
@@ -60,6 +63,7 @@ Without `--network` the same script deploys to Hardhat's in-process chain, which
 
 - The registry does not enforce access itself. A provider's backend (or the key service holding the encrypted record) has to call `hasConsent` before releasing data.
 - Consent records, and the addresses in them, are public on-chain. Pseudonymous, but not private.
+- The per-patient index grows by one entry for every new (provider, record) pair and is never pruned, so listing is convenient but the storage is unbounded. A production design would keep listing off-chain and use the chain only as the source of truth.
 - Emergency ("break glass") access and delegated guardians are not modeled yet.
 
 ## Roadmap
