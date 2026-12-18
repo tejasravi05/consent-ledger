@@ -1,4 +1,5 @@
 require("@nomicfoundation/hardhat-toolbox");
+require("./scripts/tasks");
 
 // Network settings come from the environment so no keys are ever committed.
 //   export SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<your-key>
