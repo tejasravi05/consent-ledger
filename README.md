@@ -59,6 +59,31 @@ chainId 11155111
 
 Without `--network` the same script deploys to Hardhat's in-process chain, which is the quick way to check it after a change. Use a throwaway key holding testnet ETH only; `.env` is gitignored if you prefer a file to `export`.
 
+## From the terminal
+
+Three Hardhat tasks cover the day-to-day calls. Point them at a deployed registry
+with `CONSENT_REGISTRY`:
+
+```bash
+export CONSENT_REGISTRY=0x...    # the address deploy.js printed
+
+npx hardhat consent:grant --provider 0xProvider --record patient-42 --days 30 --network sepolia
+npx hardhat consent:check --patient 0xPatient --provider 0xProvider --record patient-42
+npx hardhat consent:list  --patient 0xPatient
+```
+
+`--record` takes the identifier you already have (a document id, a CID) and hashes
+it with keccak256 before it goes on-chain; a 0x 32-byte hash is used as it is.
+`consent:check` prints one of `none`, `active`, `expired` or `revoked`, with the
+expiry when there is one:
+
+```
+$ npx hardhat consent:check --patient 0xPatient --provider 0xProvider --record patient-42
+active, expires 2027-01-17T09:15:00.000Z
+```
+
+Drop `--network` to run any of them against Hardhat's in-process chain.
+
 ## Known limits
 
 - The registry does not enforce access itself. A provider's backend (or the key service holding the encrypted record) has to call `hasConsent` before releasing data.
@@ -68,7 +93,6 @@ Without `--network` the same script deploys to Hardhat's in-process chain, which
 
 ## Roadmap
 
-- Small CLI to grant and check consent
 - Simple front end
 - Gas report and a short threat model
 
