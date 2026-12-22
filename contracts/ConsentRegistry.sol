@@ -44,12 +44,16 @@ contract ConsentRegistry {
 
     error InvalidProvider();
     error InvalidExpiry();
+    error InvalidRecord();
     error NoActiveConsent();
 
     /// @notice Grant `provider` access to `recordHash` until `expiresAt`.
     /// @dev Granting again replaces the old expiry and clears an earlier revocation.
     function grant(address provider, bytes32 recordHash, uint64 expiresAt) external {
         if (provider == address(0) || provider == msg.sender) revert InvalidProvider();
+        // A zero hash is almost always an uninitialised value in the caller, and
+        // granting it would create a consent that can never match a real record.
+        if (recordHash == bytes32(0)) revert InvalidRecord();
         if (expiresAt <= block.timestamp) revert InvalidExpiry();
 
         _consents[msg.sender][provider][recordHash] = Consent({expiresAt: expiresAt, revoked: false});
