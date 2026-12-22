@@ -46,6 +46,12 @@ describe("ConsentRegistry", function () {
     ).to.be.revertedWithCustomError(registry, "InvalidExpiry");
   });
 
+  it("rejects an empty record hash", async function () {
+    await expect(
+      registry.connect(patient).grant(provider.address, ethers.ZeroHash, await expiryIn(3600))
+    ).to.be.revertedWithCustomError(registry, "InvalidRecord");
+  });
+
   it("rejects the zero address and self as provider", async function () {
     const expiresAt = await expiryIn(3600);
     await expect(
