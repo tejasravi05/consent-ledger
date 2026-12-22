@@ -29,7 +29,7 @@ I built it to practice access-control design for healthcare data, the kind of pr
 | `consentAt(patient, index)` | anyone | Provider, record hash and current state of one entry |
 | `consentExpiry(patient, provider, recordHash)` | anyone | Expiry timestamp, or 0 if never granted |
 
-Errors: `InvalidProvider` (zero address or self), `InvalidExpiry` (not in the future), `NoActiveConsent` (revoking something that is missing, expired or already revoked).
+Errors: `InvalidProvider` (zero address or self), `InvalidRecord` (a zero record hash, which is nearly always an uninitialised value in the caller), `InvalidExpiry` (not in the future), `NoActiveConsent` (revoking something that is missing, expired or already revoked).
 
 ## Run it
 
