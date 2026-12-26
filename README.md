@@ -84,6 +84,20 @@ active, expires 2027-01-17T09:15:00.000Z
 
 Drop `--network` to run any of them against Hardhat's in-process chain.
 
+## Gas
+
+Measured on Hardhat's in-process chain with the optimizer at 200 runs:
+
+| Call | Gas |
+| --- | --- |
+| First grant of a new (provider, record) pair | 136,751 |
+| Granting the same pair again | 32,785 |
+| Revoke | 30,260 |
+
+The first grant pays for the patient's index entry, which is why a repeat grant is
+cheaper: it reuses that entry. `test/gas.js` fails if a change pushes a first grant
+past 150,000 gas or a revoke past 60,000.
+
 ## Known limits
 
 - The registry does not enforce access itself. A provider's backend (or the key service holding the encrypted record) has to call `hasConsent` before releasing data.
