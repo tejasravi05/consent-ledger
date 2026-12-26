@@ -98,6 +98,34 @@ The first grant pays for the patient's index entry, which is why a repeat grant 
 cheaper: it reuses that entry. `test/gas.js` fails if a change pushes a first grant
 past 150,000 gas or a revoke past 60,000.
 
+## Threat model
+
+What the contract is and is not responsible for.
+
+**Assets.** The permission itself: whether a given provider may read a given record,
+and the record of who was allowed when. No patient data is on chain, so there is
+nothing to decrypt here.
+
+**Actors.** The patient, who owns their consents. The provider, who wants access.
+The off-chain store or key service, which releases data only when `hasConsent` says
+yes. And anyone at all, who can read every consent ever recorded.
+
+| Threat | What happens |
+| --- | --- |
+| Someone grants on a patient's behalf | The patient is always `msg.sender`. There is no admin, owner or delegate who can write for them. |
+| Access survives a revocation | `revoke` sets the flag and `hasConsent` checks it before expiry, so the next call sees it. A backend that cached an earlier yes is outside the contract's reach. |
+| Consent outlives its purpose | Every grant needs a future expiry and a past timestamp reverts. There is no forever grant. |
+| A client grants a meaningless consent | A zero record hash, the zero address, or the patient as their own provider all revert. |
+| Guessing a record hash | Hashes are opaque to the contract. Unpredictability is the caller's job: hash an identifier together with a random salt rather than a guessable id. |
+| Proving access you never had | The contract answers a yes or no question about a (patient, provider, record) triple. It does not authenticate a person, so a provider still has to authenticate its own user. |
+| Spamming another patient's list | Entries are keyed by `msg.sender`, so a write costs the writer gas and lands in their own list. |
+| Rewriting history | Storage and events are immutable once mined and nothing can be deleted. An off-chain indexer can lose data, which is a monitoring problem rather than a contract one. |
+| Patching a bug | There is no proxy and no admin, so a fix means a new deployment and a migration of the consents that matter. That is the price of having no upgrade key to steal. |
+
+**Not modelled:** emergency ("break glass") access, guardians and delegation,
+encryption or key management, identity (addresses are pseudonymous), and
+enforcement. A backend that ignores `hasConsent` cannot be stopped by the contract.
+
 ## Known limits
 
 - The registry does not enforce access itself. A provider's backend (or the key service holding the encrypted record) has to call `hasConsent` before releasing data.
@@ -108,7 +136,7 @@ past 150,000 gas or a revoke past 60,000.
 ## Roadmap
 
 - Simple front end
-- Gas report and a short threat model
+- A funded testnet deployment, so the CLI has something public to talk to
 
 ## License
 
