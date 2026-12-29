@@ -82,6 +82,8 @@ $ npx hardhat consent:check --patient 0xPatient --provider 0xProvider --record p
 active, expires 2027-01-17T09:15:00.000Z
 ```
 
+`consent:list` prints one line per consent, with its state and expiry. `--days` has to be at least 1, so a typo cannot send a transaction the contract will reject.
+
 Drop `--network` to run any of them against Hardhat's in-process chain.
 
 ## Gas
