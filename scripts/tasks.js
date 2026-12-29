@@ -48,6 +48,11 @@ task("consent:grant", "Grant a provider access to one record")
       process.exitCode = 1;
       return;
     }
+    if (!Number.isInteger(args.days) || args.days < 1) {
+      console.error("--days must be a whole number of days, 1 or more");
+      process.exitCode = 1;
+      return;
+    }
     const contract = await registry(hre);
     const hash = recordHash(args.record, hre.ethers);
     const expiresAt = Math.floor(Date.now() / 1000) + args.days * 86400;
@@ -92,7 +97,9 @@ task("consent:list", "List every consent a patient has granted")
     }
     for (let index = 0n; index < count; index += 1n) {
       const entry = await contract.consentAt(args.patient, index);
-      console.log(`${index} ${entry.provider} ${entry.recordHash} ${stateName(entry.state)}`);
+      const expiry = await contract.consentExpiry(args.patient, entry.provider, entry.recordHash);
+      const when = Number(expiry) > 0 ? ` expires ${isoDate(expiry)}` : "";
+      console.log(`${index} ${entry.provider} ${entry.recordHash} ${stateName(entry.state)}${when}`);
     }
   });
 
