@@ -73,6 +73,29 @@ describe("terminal tasks", function () {
     expect(lines[1].toLowerCase()).to.contain(other.address.toLowerCase());
   });
 
+  it("refuses a duration that is not at least one day", async function () {
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => errors.push(args.join(" "));
+    try {
+      await run("consent:grant", { provider: provider.address, record: "patient-42", days: 0 });
+    } finally {
+      console.error = originalError;
+    }
+    expect(errors.join("")).to.contain("--days");
+    expect(process.exitCode).to.equal(1);
+    process.exitCode = 0;
+    expect(await registry.consentCount(patient.address)).to.equal(0);
+  });
+
+  it("shows when each listed consent expires", async function () {
+    await run("consent:grant", { provider: provider.address, record: "patient-42", days: 2 });
+    printed.length = 0;
+    await run("consent:list", { patient: patient.address });
+    const line = printed.find((entry) => /^0 /.test(entry));
+    expect(line).to.contain("expires");
+  });
+
   it("says what to set, and fails, when no address is configured", async function () {
     delete process.env.CONSENT_REGISTRY;
     const errors = [];
