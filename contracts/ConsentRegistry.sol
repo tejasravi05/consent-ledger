@@ -46,6 +46,7 @@ contract ConsentRegistry {
     error InvalidExpiry();
     error InvalidRecord();
     error NoActiveConsent();
+    error NoSuchConsent(uint256 index);
 
     /// @notice Grant `provider` access to `recordHash` until `expiresAt`.
     /// @dev Granting again replaces the old expiry and clears an earlier revocation.
@@ -102,11 +103,14 @@ contract ConsentRegistry {
     /// @notice The pair at position `index` in a patient's list, with its current state.
     /// @dev Call consentCount first, then read 0..count-1. The order is the order of
     ///      first grant; an entry stays in the list after it is revoked or expires.
+    ///      An index past the end reverts with NoSuchConsent rather than a bare panic,
+    ///      so a front end can show the reason.
     function consentAt(address patient, uint256 index)
         external
         view
         returns (address provider, bytes32 recordHash, ConsentState state)
     {
+        if (index >= _grants[patient].length) revert NoSuchConsent(index);
         ConsentKey storage key = _grants[patient][index];
         return (key.provider, key.recordHash, consentState(patient, key.provider, key.recordHash));
     }
