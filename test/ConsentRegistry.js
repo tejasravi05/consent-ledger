@@ -163,6 +163,14 @@ describe("ConsentRegistry", function () {
   it("keeps each patient's list separate and rejects an index past the end", async function () {
     await registry.connect(patient).grant(provider.address, recordHash, await expiryIn(3600));
     expect(await registry.consentCount(other.address)).to.equal(0);
-    await expect(registry.consentAt(patient.address, 1)).to.be.reverted;
+    await expect(registry.consentAt(patient.address, 1))
+      .to.be.revertedWithCustomError(registry, "NoSuchConsent")
+      .withArgs(1);
+  });
+
+  it("says which index was missing when the list is empty", async function () {
+    await expect(registry.consentAt(patient.address, 0))
+      .to.be.revertedWithCustomError(registry, "NoSuchConsent")
+      .withArgs(0);
   });
 });
